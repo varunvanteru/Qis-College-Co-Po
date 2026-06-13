@@ -1,0 +1,89 @@
+import axios from "axios";
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+  timeout: 60000, // 60s for large workbook processing
+});
+
+// Request interceptor
+api.interceptors.request.use(
+  (config) => {
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor — uses console.warn to avoid Next.js dev overlay
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const message =
+      error.response?.data?.detail ||
+      error.response?.data?.message ||
+      error.message ||
+      "An unexpected error occurred";
+
+    if (status === 404 || status === 422) {
+      console.warn("API Warning:", message);
+    } else {
+      console.warn("API Error:", status, message);
+    }
+    return Promise.reject(error);
+  }
+);
+
+// ─── API Functions ────────────────────────────────────────────
+
+/** Upload an Excel workbook */
+export const uploadFile = async (file: File) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return api.post("/api/upload", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 60000,
+  });
+};
+
+/** Run the full calculation pipeline */
+export const calculateAttainment = async (data: {
+  filename: string;
+  co_po_mapping?: Record<string, unknown>;
+  cie_threshold?: number;
+  see_threshold?: number;
+  course_name?: string;
+  academic_year?: string;
+  faculty_name?: string;
+}) => {
+  return api.post("/api/calculate", data, { timeout: 60000 });
+};
+
+/** Get the latest calculation results */
+export const getResults = async () => {
+  return api.get("/api/results");
+};
+
+/** Download generated Excel report by filename */
+export const downloadReport = async (filename?: string) => {
+  const fname = filename || "Attainment_report.xlsx";
+  return api.get(`/api/download/${fname}`, { responseType: "blob" });
+};
+
+/** Save CO-PO mapping */
+export const uploadMapping = async (mapping: Record<string, unknown>) => {
+  return api.post("/api/mapping", mapping);
+};
+
+/** Get current CO-PO mapping */
+export const getMapping = async () => {
+  return api.get("/api/mapping");
+};
+
+export default api;
