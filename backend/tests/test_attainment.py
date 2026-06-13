@@ -76,7 +76,7 @@ def test_attainment_engine(survey_result: SurveyResult):
             "CO1": 92.39, "CO2": 64.35, "CO3": 65.04,
             "CO4": 82.41, "CO5": 71.90, "CO6": 72.20,
         },
-        co_cie_levels={"CO1": 3, "CO2": 1, "CO3": 1, "CO4": 3, "CO5": 2, "CO6": 2},
+        co_cie_levels={"CO1": 3, "CO2": 3, "CO3": 3, "CO4": 3, "CO5": 3, "CO6": 1},
         num_cos=6,
     )
 
@@ -86,7 +86,7 @@ def test_attainment_engine(survey_result: SurveyResult):
             "CO1": 92.39, "CO2": 64.35, "CO3": 65.04,
             "CO4": 82.41, "CO5": 71.90, "CO6": 72.20,
         },
-        co_see_levels={"CO1": 3, "CO2": 1, "CO3": 2, "CO4": 3, "CO5": 3, "CO6": 2},
+        co_see_levels={"CO1": 3, "CO2": 0, "CO3": 1, "CO4": 3, "CO5": 2, "CO6": 3},
         co_max_marks={},
         num_cos=6,
     )
