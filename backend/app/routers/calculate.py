@@ -9,6 +9,10 @@ from app.services.survey_engine import run_survey_engine
 from app.services.attainment_engine import calculate_attainment
 from app.services.report_generator import generate_report
 from app.routers.results import store_results
+from sqlalchemy.orm import Session
+from fastapi import Depends
+from app.db.database import get_db
+from app.services.db_service import save_calculation_results
 import os
 
 router = APIRouter()
@@ -17,7 +21,7 @@ GENERATED_DIR = Path("generated")
 GENERATED_DIR.mkdir(parents=True, exist_ok=True)
 
 @router.post("/api/calculate", response_model=CalculationResponse)
-async def calculate_attainment_api(request: CalculationRequest):
+async def calculate_attainment_api(request: CalculationRequest, db: Session = Depends(get_db)):
     file_path = UPLOAD_DIR / request.filename
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found. Please upload again.")
@@ -44,8 +48,7 @@ async def calculate_attainment_api(request: CalculationRequest):
         
         # 4. Survey Engine
         survey_res = run_survey_engine(
-            responses=parsed.survey_responses,
-            num_cos=parsed.num_cos
+            responses=parsed.survey_responses
         )
         
         # Default mapping if none provided
@@ -88,8 +91,22 @@ async def calculate_attainment_api(request: CalculationRequest):
             message="Calculation completed successfully"
         )
         
-        # 7. Store results for GET /api/results endpoint
-        store_results(response.model_dump())
+        # 7. Store results into PostgreSQL Database
+        try:
+            save_calculation_results(
+                db=db,
+                parsed_data=parsed,
+                calculation_res=response,
+                mapping=mapping,
+                course_name=course_name,
+                academic_year=academic_year,
+                faculty_name=faculty_name,
+                semester="1", # Default as requested
+                course_code="DEFAULT-CODE" # Default as requested
+            )
+        except Exception as db_err:
+            print(f"Warning: Failed to save to database: {db_err}")
+            # We still return the response even if DB save fails for MVP resilience
         
         return response
         
