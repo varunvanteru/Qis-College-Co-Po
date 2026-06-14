@@ -1,5 +1,5 @@
 """
-Attainment calculation engine.
+Attainment calculation engine — Phase 3.
 
 Combines Internal (CIE), External (SEE), and Survey (Indirect) results
 into the final CO attainment, then maps CO attainments to PO/PSO outcomes.
@@ -31,6 +31,37 @@ from app.models.schemas import (
 )
 
 
+def _build_survey_lookup(survey: SurveyResult, num_cos: int) -> tuple[dict[str, float], dict[str, float]]:
+    """
+    Build CO-keyed survey lookup dicts (using generic CO1/CO2/... keys).
+    
+    Survey CO IDs may be C126.1 style or CO1 style.
+    We match by position: the i-th survey response maps to COi.
+    """
+    grades = {}
+    pcts = {}
+    
+    # First try direct matching
+    for co_key in [f"CO{i}" for i in range(1, num_cos + 1)]:
+        if co_key in survey.co_grades:
+            grades[co_key] = survey.co_grades[co_key]
+            pcts[co_key] = survey.co_percentages.get(co_key, 0.0)
+    
+    # If direct matching found all, return
+    if len(grades) >= num_cos:
+        return grades, pcts
+    
+    # Otherwise, map by position (for C126.x style IDs)
+    sorted_survey_cos = list(survey.co_grades.keys())
+    for i, survey_co in enumerate(sorted_survey_cos):
+        generic_key = f"CO{i+1}"
+        if generic_key not in grades:
+            grades[generic_key] = survey.co_grades[survey_co]
+            pcts[generic_key] = survey.co_percentages.get(survey_co, 0.0)
+    
+    return grades, pcts
+
+
 def calculate_attainment(
     internal: InternalResult,
     external: ExternalResult,
@@ -45,16 +76,20 @@ def calculate_attainment(
     """
     co_results: list[COResult] = []
     all_cos = list(internal.co_assessment_pct.keys())
+    num_cos = len(all_cos)
+
+    # Build survey lookup (handles C126.x -> COx mapping)
+    survey_grades, survey_pcts = _build_survey_lookup(survey, num_cos)
 
     # ── Step 1: Per-CO attainment ────────────────────────────────
     for co in all_cos:
         cie_pct = internal.co_assessment_pct.get(co, 0.0)
         see_pct = external.co_assessment_pct.get(co, 0.0)
-        survey_pct = survey.co_percentages.get(co, 0.0)
+        survey_pct = survey_pcts.get(co, 0.0)
 
         cie_lvl = float(internal.co_cie_levels.get(co, 0))
         see_lvl = float(external.co_see_levels.get(co, 0))
-        survey_grade = survey.co_grades.get(co, 0.0)
+        survey_grade = survey_grades.get(co, 0.0)
 
         # Direct attainment = CIE × 0.4 + SEE × 0.6
         direct_pct = (0.4 * cie_pct) + (0.6 * see_pct)
@@ -130,7 +165,6 @@ def calculate_attainment(
             ))
 
         # Update CO-level target and attainment status
-        # CO target = (avg of non-zero PO mapping weights for this CO) × 0.7
         for co_result in co_results:
             co_mapping = co_po_mapping.mapping.get(co_result.co_id, {})
             nonzero_weights = [w for w in co_mapping.values() if w > 0]

@@ -1,7 +1,11 @@
 """
-Pydantic models for the CO-PO Attainment Management System.
+Pydantic models for the CO-PO Attainment Management System — Phase 3.
 
-All request/response schemas are defined here with flexible CO support.
+All request/response schemas are defined here.
+Supports the faculty's exact workbook structure:
+  - Table 4: CO-PO Mapping with Levels
+  - Table 5: Question-CO Mapping with CO Avg/Level/Attainment
+  - Total Attainment % with all sub-tables
 """
 
 from __future__ import annotations
@@ -94,6 +98,99 @@ class SurveyResponse(BaseModel):
 
 
 # ──────────────────────────────────────────────────────────────────────
+# Question-level assessment (Tables 1-3 rows)
+# ──────────────────────────────────────────────────────────────────────
+
+class QuestionAssessment(BaseModel):
+    """Per-question assessment data from the evaluation sheet."""
+
+    question_label: str = ""          # e.g. "1a", "2", "3"
+    question_type: str = ""           # "subjective", "objective", "assignment"
+    co_id: str = ""                   # which CO this question maps to
+    max_marks: float = 0.0
+    benchmark: float = 0.0
+    students_attempted: int = 0
+    students_scored_benchmark: int = 0
+    assessment_pct: float = 0.0       # (scored/attempted)*100
+    attainment_level: int = 0
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Table 5: CO-Question Mapping with CO Avg, Level, Attainment
+# ──────────────────────────────────────────────────────────────────────
+
+class Table5COResult(BaseModel):
+    """One CO row in Table 5."""
+
+    co_id: str
+    sub_avg: Optional[float] = None       # Subjective average %
+    obj_avg: Optional[float] = None       # Objective average %
+    asg_avg: Optional[float] = None       # Assignment average %
+    co_avg: float = 0.0                   # Overall CO average %
+    co_level: int = 0
+    attainment: str = "NO"                # YES/NO
+
+    # For external: per-question assessment % values (for display)
+    question_pcts: dict[str, float] = Field(default_factory=dict)
+
+
+class Table5Result(BaseModel):
+    """Complete Table 5 for one evaluation sheet."""
+
+    title: str = "Mapping of COs with Questions"
+    co_results: list[Table5COResult] = Field(default_factory=list)
+    # The question-CO mapping matrix (question_label -> co_id -> 1/0)
+    question_co_map: dict[str, str] = Field(default_factory=dict)
+    # Question headers for display
+    question_headers: list[str] = Field(default_factory=list)
+    question_groups: dict[str, list[str]] = Field(default_factory=dict)
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Table 4: CO-PO Mapping with Levels
+# ──────────────────────────────────────────────────────────────────────
+
+class Table4Result(BaseModel):
+    """Table 4: Map the Course Outcome LEVEL with POs and PSOs."""
+
+    title: str = "Map the Course Outcome LEVEL with the Program Outcomes(POs) and Program Specific Outcomes(PSOs)"
+    # mapping[co_id][po_id] = weight (1/2/3)
+    mapping: dict[str, dict[str, float]] = Field(default_factory=dict)
+    co_ids: list[str] = Field(default_factory=list)
+    po_ids: list[str] = Field(default_factory=list)
+    # CO Average per CO row (mean of non-zero values)
+    co_averages: dict[str, float] = Field(default_factory=dict)
+    # AVG row per PO column
+    po_averages: dict[str, float] = Field(default_factory=dict)
+    # WEIGHTAGE row per PO column (AVG/3)
+    po_weightages: dict[str, float] = Field(default_factory=dict)
+    # Overall course average (avg of co_averages)
+    course_avg: float = 0.0
+    # Course Target Value (70% of course avg)
+    course_target: float = 0.0
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Complete Evaluation Tab Result
+# ──────────────────────────────────────────────────────────────────────
+
+class EvaluationTabResult(BaseModel):
+    """Complete result for one evaluation tab (Internal or External)."""
+
+    tab_name: str = ""                   # "Internal Evaluation" or "External Evaluation"
+    # Question-level assessments (rows 116-117)
+    question_assessments: list[QuestionAssessment] = Field(default_factory=list)
+    # Table 4: CO-PO Mapping
+    table4: Optional[Table4Result] = None
+    # Table 5: Question-CO mapping with CO Avg/Level/Attainment
+    table5: Optional[Table5Result] = None
+    # CO-wise assessment percentage (the final CO Avg values)
+    co_assessment_pct: dict[str, float] = Field(default_factory=dict)
+    # CO levels
+    co_levels: dict[str, int] = Field(default_factory=dict)
+
+
+# ──────────────────────────────────────────────────────────────────────
 # CO / PO result models
 # ──────────────────────────────────────────────────────────────────────
 
@@ -137,7 +234,7 @@ class AttainmentResult(BaseModel):
 
 
 # ──────────────────────────────────────────────────────────────────────
-# CO-PO mapping
+# CO-PO mapping (input format)
 # ──────────────────────────────────────────────────────────────────────
 
 class COPOMapping(BaseModel):
@@ -174,7 +271,7 @@ class InternalResult(BaseModel):
     )
     co_cie_levels: dict[str, int] = Field(
         default_factory=dict,
-        description="CIE attainment level per CO (0-3)",
+        description="CIE attainment level per CO (1-3)",
     )
     num_cos: int = 0
 
@@ -189,7 +286,7 @@ class ExternalResult(BaseModel):
     )
     co_see_levels: dict[str, int] = Field(
         default_factory=dict,
-        description="SEE attainment level per CO (0-3)",
+        description="SEE attainment level per CO (1-3)",
     )
     co_max_marks: dict[str, float] = Field(
         default_factory=dict,
@@ -211,6 +308,54 @@ class SurveyResult(BaseModel):
         description="CO-wise survey percentage",
     )
     num_cos: int = 0
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Total Attainment % Sheet result
+# ──────────────────────────────────────────────────────────────────────
+
+class TotalAttainmentResult(BaseModel):
+    """Complete Total Attainment % sheet with all sub-tables."""
+
+    # Header info
+    course_name: str = ""
+    course_code: str = ""
+    academic_year: str = ""
+    faculty_name: str = ""
+
+    # Sub-table 1: Direct Attainment % (CO, CIE, SEE, Total)
+    direct_pct: list[dict[str, Any]] = Field(default_factory=list)
+    direct_pct_avg: dict[str, float] = Field(default_factory=dict)
+
+    # Sub-table 2: Indirect Attainment % (CO, Course End Survey)
+    indirect_pct: list[dict[str, Any]] = Field(default_factory=list)
+    indirect_pct_avg: float = 0.0
+
+    # Sub-table 3: Total Attainment % (CO, Direct, Indirect, Total)
+    total_pct: list[dict[str, Any]] = Field(default_factory=list)
+    total_pct_avg: dict[str, float] = Field(default_factory=dict)
+
+    # Sub-table 4: Course Attainment % Analysis (CO, CO Average, CO Target, Attained, Target Achieved)
+    course_att_pct_analysis: list[dict[str, Any]] = Field(default_factory=list)
+
+    # Sub-table 5: Direct Attainment Levels (CO, CIE, SEE, Total)
+    direct_levels: list[dict[str, Any]] = Field(default_factory=list)
+    direct_levels_avg: dict[str, float] = Field(default_factory=dict)
+
+    # Sub-table 6: Indirect Attainment (CO, Survey Grade)
+    indirect_levels: list[dict[str, Any]] = Field(default_factory=list)
+    indirect_levels_avg: float = 0.0
+
+    # Sub-table 7: Total Attainment Levels (CO, Direct, Indirect, Total)
+    total_levels: list[dict[str, Any]] = Field(default_factory=list)
+    total_levels_avg: dict[str, float] = Field(default_factory=dict)
+
+    # Sub-table 8: Course Attainment Levels Analysis
+    course_att_levels_analysis: list[dict[str, Any]] = Field(default_factory=list)
+
+    # PO/PSO Contribution table
+    po_results: list[POResult] = Field(default_factory=list)
+    table4: Optional[Table4Result] = None
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -246,6 +391,12 @@ class CalculationResponse(BaseModel):
     external: Optional[ExternalResult] = None
     survey: Optional[SurveyResult] = None
     attainment: Optional[AttainmentResult] = None
+
+    # Faculty tables
+    internal_eval: Optional[EvaluationTabResult] = None
+    external_eval: Optional[EvaluationTabResult] = None
+    total_attainment: Optional[TotalAttainmentResult] = None
+
     report_filename: Optional[str] = None
     message: str = "Calculation completed successfully"
 

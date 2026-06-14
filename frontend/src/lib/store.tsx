@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 
 // Types matching the backend CalculationResponse
+
 export interface COResult {
   co_id: string;
   cie_percentage: number;
@@ -65,6 +66,70 @@ export interface SurveyItem {
   percentage: number;
 }
 
+// ── Faculty Table Types (Phase 3) ──
+
+export interface Table5COResult {
+  co_id: string;
+  sub_avg: number | null;
+  obj_avg: number | null;
+  asg_avg: number | null;
+  co_avg: number;
+  co_level: number;
+  attainment: string;
+  question_pcts: Record<string, number>;
+}
+
+export interface Table5Result {
+  title: string;
+  co_results: Table5COResult[];
+  question_co_map: Record<string, string>;
+  question_headers: string[];
+  question_groups: Record<string, string[]>;
+}
+
+export interface Table4Result {
+  title: string;
+  mapping: Record<string, Record<string, number>>;
+  co_ids: string[];
+  po_ids: string[];
+  co_averages: Record<string, number>;
+  po_averages: Record<string, number>;
+  po_weightages: Record<string, number>;
+  course_avg: number;
+  course_target: number;
+}
+
+export interface EvaluationTabResult {
+  tab_name: string;
+  table4: Table4Result | null;
+  table5: Table5Result | null;
+  co_assessment_pct: Record<string, number>;
+  co_levels: Record<string, number>;
+}
+
+export interface TotalAttainmentResult {
+  course_name: string;
+  course_code: string;
+  academic_year: string;
+  faculty_name: string;
+  direct_pct: Array<{ co_id: string; cie: number; see: number; total: number }>;
+  direct_pct_avg: { cie: number; see: number; total: number };
+  indirect_pct: Array<{ co_id: string; survey_pct: number }>;
+  indirect_pct_avg: number;
+  total_pct: Array<{ co_id: string; direct: number; indirect: number; total: number }>;
+  total_pct_avg: { direct: number; indirect: number; total: number };
+  course_att_pct_analysis: Array<{ co_id: string; co_average: number; co_target: number; attained: number; target_achieved: string }>;
+  direct_levels: Array<{ co_id: string; cie: number; see: number; total: number }>;
+  direct_levels_avg: { cie: number; see: number; total: number };
+  indirect_levels: Array<{ co_id: string; survey_grade: number }>;
+  indirect_levels_avg: number;
+  total_levels: Array<{ co_id: string; direct: number; indirect: number; total: number }>;
+  total_levels_avg: { direct: number; indirect: number; total: number };
+  course_att_levels_analysis: Array<{ co_id: string; co_avg: number; co_target: number; attained: number; target_achieved: string }>;
+  po_results: POResult[];
+  table4: Table4Result | null;
+}
+
 export interface CalculationData {
   internal?: {
     students: StudentInternal[];
@@ -91,6 +156,10 @@ export interface CalculationData {
     course_attainment_avg: number;
     co_target: number;
   };
+  // Phase 3: Faculty tables
+  internal_eval?: EvaluationTabResult;
+  external_eval?: EvaluationTabResult;
+  total_attainment?: TotalAttainmentResult;
   report_filename?: string;
   message?: string;
 }
@@ -112,7 +181,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setResults = useCallback((data: CalculationData) => {
     setCalculationData(data);
-    // Also persist to sessionStorage for page refreshes
     try {
       sessionStorage.setItem("copo_results", JSON.stringify(data));
     } catch {

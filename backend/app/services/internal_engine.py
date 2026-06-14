@@ -12,11 +12,10 @@ Implements all internal marks calculations that match the workbook formulas exac
   PERCENT_CAL   = ROUNDUP((0.8 * MAX(MID_I, MID_II)) + (0.2 * MIN(MID_I, MID_II)), 0)
   FINAL_INTERNAL = ASSIGNMENT_TOTAL + PERCENT_CAL
 
-CIE Attainment Levels:
+CIE Attainment Levels (faculty formula):
   >= 80% → 3
   >= 70% → 2
-  >= 60% → 1
-  else   → 0
+  else   → 1
 
 Verified against workbook test values:
   Student ARIKATLA MANOGNA: MID-I=16, MID-II=18, Percent Cal=18, Final=28 (assignment=10)
@@ -235,11 +234,12 @@ def _compute_co_wise_assessment_from_totals(
 
 def _assign_cie_levels(co_pcts: dict[str, float]) -> dict[str, int]:
     """
-    Assign CIE attainment levels based on assessment percentage:
+    Assign CIE attainment levels based on assessment percentage.
+
+    Faculty formula: IF(CO_Avg>=80, 3, IF(CO_Avg>=70, 2, 1))
       >= 80% → 3
       >= 70% → 2
-      >= 60% → 1
-      else   → 0
+      else   → 1
     """
     levels: dict[str, int] = {}
     for co_key, pct in co_pcts.items():
@@ -247,10 +247,8 @@ def _assign_cie_levels(co_pcts: dict[str, float]) -> dict[str, int]:
             levels[co_key] = 3
         elif pct >= 70:
             levels[co_key] = 2
-        elif pct >= 60:
-            levels[co_key] = 1
         else:
-            levels[co_key] = 0
+            levels[co_key] = 1
     return levels
 
 

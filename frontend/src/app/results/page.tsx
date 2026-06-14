@@ -8,172 +8,317 @@ import {
   GraduationCap,
   ClipboardList,
   Calculator,
-  Target,
   AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
-import { DataTable } from "@/components/ui/DataTable";
 import { TableSkeleton } from "@/components/ui/Loader";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import { getResults, downloadReport } from "@/lib/api";
-import { useStore, CalculationData } from "@/lib/store";
+import { useStore, CalculationData, Table4Result, Table5Result, TotalAttainmentResult, POResult } from "@/lib/store";
 
-// Demo data for fallback
-const demoInternalData = [
-  { sno: 1, roll: "15491A0201", name: "Student 1", mid1: 16, mid2: 18, pctCal: 18, assign: 10, final: 28 },
-  { sno: 2, roll: "15491A0202", name: "Student 2", mid1: 23, mid2: 20, pctCal: 22, assign: 10, final: 33 },
-];
-const demoExternalData = [
-  { co: "CO1", maxMarks: 14, avgMarks: 9.5, pct: 67.9, attainment: "YES" },
-  { co: "CO2", maxMarks: 11, avgMarks: 5.2, pct: 47.3, attainment: "NO" },
-];
-const demoSurveyData = [
-  { co: "C126.1", sa: 39, a: 43, n: 5, d: 3, sd: 0, total: 90, grade: 2.59, pct: 86.33 },
-];
-const demoAttainmentData = [
-  { co: "CO1", ciePct: 89.2, cieLvl: 3, seePct: 91.4, seeLvl: 3, directPct: 90.5, directLvl: 3, survey: 2.59, totalLvl: 2.92, target: 2.1, status: "Attained" },
-];
-const demoPOData = [
-  { po: "PO1", mappingAvg: 3.0, weightage: 1.0, attainment: 2.35067, target: 2.1, met: "YES" },
-];
+/* ────────────────────────────────────────────────────────────────
+   Reusable Faculty Table Component
+   ──────────────────────────────────────────────────────────────── */
 
-// Transform real data into table format
-function buildInternalRows(data: CalculationData) {
-  if (!data.internal?.students?.length) return null;
-  return data.internal.students.map((s) => ({
-    sno: s.sno,
-    roll: s.roll_no,
-    name: s.name || "N/A",
-    mid1: s.mid1_total,
-    mid2: s.mid2_total,
-    pctCal: s.percent_cal,
-    assign: s.assignment_total,
-    final: s.final_internal,
-  }));
+function FacultyTable({
+  title,
+  headers,
+  rows,
+  id,
+  headerColor = "bg-rose-900/40",
+  highlightLast = false,
+}: {
+  title?: string;
+  headers: string[];
+  rows: (string | number)[][];
+  id?: string;
+  headerColor?: string;
+  highlightLast?: boolean;
+}) {
+  return (
+    <div className="mb-6" id={id}>
+      {title && (
+        <h3 className="text-sm font-semibold text-white/80 mb-2 px-1">{title}</h3>
+      )}
+      <div className="overflow-x-auto rounded-lg border border-white/10">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className={headerColor}>
+              {headers.map((h, i) => (
+                <th
+                  key={i}
+                  className="px-3 py-2 text-left font-semibold text-white/90 border-r border-white/10 last:border-r-0 whitespace-nowrap"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, ri) => {
+              const isLast = ri === rows.length - 1 && highlightLast;
+              return (
+                <tr
+                  key={ri}
+                  className={`border-t border-white/5 ${isLast ? "bg-white/10 font-semibold" : ri % 2 === 0 ? "bg-white/[0.02]" : ""}`}
+                >
+                  {row.map((cell, ci) => {
+                    let cellClass = "px-3 py-1.5 border-r border-white/5 last:border-r-0 whitespace-nowrap ";
+                    // Color-code YES/NO and Attained
+                    const cellStr = String(cell);
+                    if (cellStr === "YES" || cellStr === "Attained") cellClass += "text-emerald-400 font-semibold";
+                    else if (cellStr === "NO" || cellStr === "Not Attained") cellClass += "text-red-400 font-semibold";
+                    else cellClass += "text-white/70";
+                    return <td key={ci} className={cellClass}>{cell}</td>;
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
-function buildExternalRows(data: CalculationData) {
-  if (!data.external?.students?.length) return null;
-  const coKeys = Object.keys(data.external.students[0]?.co_marks || {});
-  return coKeys.map((co) => {
-    const vals = data.external!.students.map((s) => s.co_marks[co] || 0);
-    const maxMark = data.external!.co_max_marks?.[co] || Math.max(...vals);
-    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-    const pct = data.external!.co_assessment_pct?.[co] || (maxMark > 0 ? (avg / maxMark) * 100 : 0);
-    return {
-      co,
-      maxMarks: maxMark,
-      avgMarks: parseFloat(avg.toFixed(1)),
-      pct: parseFloat(pct.toFixed(1)),
-      attainment: (data.external!.co_see_levels?.[co] || 0) >= 1 ? "YES" : "NO",
-    };
+/* ────────────────────────────────────────────────────────────────
+   Table 4: CO-PO Mapping with Levels
+   ──────────────────────────────────────────────────────────────── */
+
+function Table4Component({ table4 }: { table4: Table4Result }) {
+  const poDisplay = table4.po_ids.filter(
+    (p) => Object.values(table4.mapping).some((m) => (m[p] || 0) > 0)
+  );
+  const headers = ["CO No.", ...poDisplay, "CO Average"];
+
+  const rows: (string | number)[][] = [];
+  for (const co of table4.co_ids) {
+    const row: (string | number)[] = [co];
+    for (const po of poDisplay) {
+      const val = table4.mapping[co]?.[po];
+      row.push(val && val > 0 ? val.toFixed(2) : "");
+    }
+    row.push((table4.co_averages[co] || 0).toFixed(2));
+    rows.push(row);
+  }
+
+  // AVG row
+  const avgRow: (string | number)[] = ["AVG"];
+  for (const po of poDisplay) {
+    avgRow.push((table4.po_averages[po] || 0).toFixed(2));
+  }
+  avgRow.push(table4.course_avg.toFixed(2));
+  rows.push(avgRow);
+
+  // WEIGHTAGE row
+  const wtRow: (string | number)[] = ["WEIGHTAGE"];
+  for (const po of poDisplay) {
+    wtRow.push((table4.po_weightages[po] || 0).toFixed(2));
+  }
+  wtRow.push("");
+  rows.push(wtRow);
+
+  // Course Target
+  const targetRow: (string | number)[] = ["Course Target (70%)"];
+  for (const po of poDisplay) {
+    targetRow.push("");
+  }
+  targetRow.push(table4.course_target.toFixed(2));
+  rows.push(targetRow);
+
+  return (
+    <FacultyTable
+      title="Map the Course Outcome LEVEL with the Program Outcomes(POs) and Program Specific Outcomes(PSOs)"
+      headers={headers}
+      rows={rows}
+      id="table4"
+      headerColor="bg-rose-800/50"
+      highlightLast
+    />
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Table 5: CO-Question Mapping with CO Avg, Level, Attainment
+   ──────────────────────────────────────────────────────────────── */
+
+function Table5Component({ table5, evalType }: { table5: Table5Result; evalType: string }) {
+  const headers = evalType === "internal"
+    ? ["CO No.", "Sub Avg", "Obj Avg", "Asg Avg", "CO Avg", "CO Level", "Attainment"]
+    : ["CO No.", "CO Avg", "CO Level", "Attainment"];
+
+  const rows: (string | number)[][] = table5.co_results.map((cr) => {
+    if (evalType === "internal") {
+      return [
+        cr.co_id,
+        cr.sub_avg != null ? cr.sub_avg.toFixed(2) : "—",
+        cr.obj_avg != null ? cr.obj_avg.toFixed(2) : "—",
+        cr.asg_avg != null ? cr.asg_avg.toFixed(2) : "—",
+        cr.co_avg.toFixed(2),
+        cr.co_level,
+        cr.attainment,
+      ];
+    }
+    return [cr.co_id, cr.co_avg.toFixed(2), cr.co_level, cr.attainment];
   });
+
+  // CO Avg summary row
+  const coAvgRow: (string | number)[] = ["CO No."];
+  if (evalType === "internal") coAvgRow.push("", "", "");
+  coAvgRow.push("CO Avg", "", "");
+  rows.push(["", "", "", "", "", "", ""]); // spacer
+
+  return (
+    <FacultyTable
+      title="Map the COs with Questions by marking 1 (CO Avg / Level / Attainment)"
+      headers={headers}
+      rows={rows}
+      id={`table5-${evalType}`}
+      headerColor="bg-blue-800/40"
+    />
+  );
 }
 
-function buildSurveyRows(data: CalculationData) {
-  if (!data.survey?.responses?.length) return null;
-  return data.survey.responses.map((r) => ({
-    co: r.co_id,
-    sa: r.strongly_agree,
-    a: r.agree,
-    n: r.neutral,
-    d: r.disagree,
-    sd: r.strongly_disagree,
-    total: r.total_responses,
-    grade: r.grade,
-    pct: parseFloat(r.percentage.toFixed(2)),
-  }));
+/* ────────────────────────────────────────────────────────────────
+   Total Attainment Tab Content
+   ──────────────────────────────────────────────────────────────── */
+
+function TotalAttainmentTab({ data }: { data: TotalAttainmentResult }) {
+  // 1. Direct Attainment %
+  const directPctHeaders = ["CO No.", "CIE", "SEE", "Total"];
+  const directPctRows = data.direct_pct.map((r) => [r.co_id, r.cie.toFixed(2), r.see.toFixed(2), r.total.toFixed(2)]);
+  directPctRows.push(["Average", data.direct_pct_avg.cie.toFixed(2), data.direct_pct_avg.see.toFixed(2), data.direct_pct_avg.total.toFixed(2)]);
+
+  // 2. Indirect Attainment %
+  const indirectPctHeaders = ["CO No.", "Course End Survey"];
+  const indirectPctRows = data.indirect_pct.map((r) => [r.co_id, r.survey_pct.toFixed(2)]);
+  indirectPctRows.push(["Average", (data.indirect_pct_avg || 0).toFixed(2)]);
+
+  // 3. Total Attainment %
+  const totalPctHeaders = ["CO No.", "Direct", "Indirect", "Total"];
+  const totalPctRows = data.total_pct.map((r) => [r.co_id, r.direct.toFixed(2), r.indirect.toFixed(2), r.total.toFixed(2)]);
+  const ta = data.total_pct_avg;
+  totalPctRows.push(["Average", ta.direct.toFixed(2), ta.indirect.toFixed(2), ta.total.toFixed(2)]);
+
+  // 4. Course Attainment % Analysis
+  const courseAttPctHeaders = ["CO No.", "CO Average", "CO Target", "Attained", "Target Achieved"];
+  const courseAttPctRows = data.course_att_pct_analysis.map((r) => [
+    r.co_id, r.co_average.toFixed(0), r.co_target.toFixed(0), r.attained.toFixed(2), r.target_achieved,
+  ]);
+
+  // 5. Direct Attainment Levels
+  const directLvlHeaders = ["CO No.", "CIE", "SEE", "Total"];
+  const directLvlRows = data.direct_levels.map((r) => [r.co_id, r.cie, r.see, r.total]);
+  directLvlRows.push(["Average", data.direct_levels_avg.cie, data.direct_levels_avg.see, data.direct_levels_avg.total]);
+
+  // 6. Indirect Attainment Levels
+  const indirectLvlHeaders = ["CO No.", "Survey Grade"];
+  const indirectLvlRows = data.indirect_levels.map((r) => [r.co_id, r.survey_grade.toFixed(2)]);
+  indirectLvlRows.push(["Average", (data.indirect_levels_avg || 0).toFixed(2)]);
+
+  // 7. Total Attainment Levels
+  const totalLvlHeaders = ["CO No.", "Direct", "Indirect", "Total"];
+  const totalLvlRows = data.total_levels.map((r) => [r.co_id, r.direct, r.indirect, r.total.toFixed(3)]);
+  const tla = data.total_levels_avg;
+  totalLvlRows.push(["Average", tla.direct, tla.indirect, tla.total.toFixed(3)]);
+
+  // 8. Course Attainment Levels Analysis
+  const courseAttLvlHeaders = ["CO No.", "CO Avg", "CO Target", "Attained", "Target Achieved"];
+  const courseAttLvlRows = data.course_att_levels_analysis.map((r) => [
+    r.co_id, r.co_avg.toFixed(2), r.co_target.toFixed(2), r.attained.toFixed(3), r.target_achieved,
+  ]);
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="px-2 py-3 rounded-lg bg-white/5 border border-white/10">
+        <p className="text-xs text-white/50">
+          CO target set = 70% of (CO average obtained during mapping of CO Vs PO & PSO)
+        </p>
+        <p className="text-xs text-white/50">
+          Total Marks % = CIE (40%) + SEE (60%) &nbsp;|&nbsp; Total Attainment = Direct (80%) + Indirect (20%)
+        </p>
+      </div>
+
+      {/* Row 1: Four tables side by side */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <FacultyTable title="Direct Attainment %" headers={directPctHeaders} rows={directPctRows} headerColor="bg-green-800/50" highlightLast id="ta-direct-pct" />
+        <FacultyTable title="Indirect Attainment %" headers={indirectPctHeaders} rows={indirectPctRows} headerColor="bg-amber-800/50" highlightLast id="ta-indirect-pct" />
+        <FacultyTable title="Total Attainment %" headers={totalPctHeaders} rows={totalPctRows} headerColor="bg-red-800/50" highlightLast id="ta-total-pct" />
+        <FacultyTable title="Course Attainment % Analysis" headers={courseAttPctHeaders} rows={courseAttPctRows} headerColor="bg-purple-800/50" id="ta-course-att-pct" />
+      </div>
+
+      {/* Row 2: Four tables side by side (Levels) */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <FacultyTable title="Direct Attainment Levels" headers={directLvlHeaders} rows={directLvlRows} headerColor="bg-green-800/50" highlightLast id="ta-direct-lvl" />
+        <FacultyTable title="Indirect Attainment" headers={indirectLvlHeaders} rows={indirectLvlRows} headerColor="bg-amber-800/50" highlightLast id="ta-indirect-lvl" />
+        <FacultyTable title="Total Attainment Levels" headers={totalLvlHeaders} rows={totalLvlRows} headerColor="bg-red-800/50" highlightLast id="ta-total-lvl" />
+        <FacultyTable title="Course Attainment Levels Analysis" headers={courseAttLvlHeaders} rows={courseAttLvlRows} headerColor="bg-purple-800/50" id="ta-course-att-lvl" />
+      </div>
+
+      {/* PO/PSO Contribution Table */}
+      {data.po_results && data.po_results.length > 0 && (
+        <FacultyTable
+          title="Course Contribution towards POs and PSOs Attainment"
+          headers={["PO/PSO", "PO Avg", "PO Weightage", "PO Target", "PO Attainment", "Target Achieved"]}
+          rows={data.po_results.map((r) => [
+            r.po_id,
+            r.mapping_avg.toFixed(2),
+            r.po_weightage.toFixed(5),
+            r.target_value.toFixed(2),
+            r.attainment_value.toFixed(5),
+            r.target_met,
+          ])}
+          headerColor="bg-cyan-800/50"
+          id="ta-po-contribution"
+        />
+      )}
+    </div>
+  );
 }
 
-function buildAttainmentRows(data: CalculationData) {
-  if (!data.attainment?.co_results?.length) return null;
-  return data.attainment.co_results.map((r) => ({
-    co: r.co_id,
-    ciePct: parseFloat(r.cie_percentage.toFixed(1)),
-    cieLvl: r.cie_level,
-    seePct: parseFloat(r.see_percentage.toFixed(1)),
-    seeLvl: r.see_level,
-    directPct: parseFloat(r.direct_percentage.toFixed(1)),
-    directLvl: parseFloat(r.direct_level.toFixed(2)),
-    survey: parseFloat(r.survey_grade.toFixed(2)),
-    totalLvl: parseFloat(r.total_level.toFixed(2)),
-    target: parseFloat(r.target_value.toFixed(2)),
-    status: r.attained === "YES" ? "Attained" : "Not Attained",
-  }));
+/* ────────────────────────────────────────────────────────────────
+   Survey Tab
+   ──────────────────────────────────────────────────────────────── */
+
+function SurveyTab({ data }: { data: CalculationData }) {
+  if (!data.survey?.responses?.length) {
+    return <p className="text-white/50 py-8 text-center">No survey data available.</p>;
+  }
+  const headers = ["CO No.", "5 (SA)", "4 (A)", "3 (N)", "2 (D)", "1 (SD)", "Total", "GRADE", "% age"];
+  const rows = data.survey.responses.map((r) => [
+    r.co_id,
+    r.strongly_agree,
+    r.agree,
+    r.neutral,
+    r.disagree,
+    r.strongly_disagree,
+    r.total_responses,
+    r.grade.toFixed(2),
+    r.percentage.toFixed(2),
+  ]);
+  return (
+    <FacultyTable
+      title="Course End Survey Results"
+      headers={headers}
+      rows={rows}
+      headerColor="bg-indigo-800/50"
+      id="table-survey"
+    />
+  );
 }
 
-function buildPORows(data: CalculationData) {
-  if (!data.attainment?.po_results?.length) return null;
-  return data.attainment.po_results.map((r) => ({
-    po: r.po_id,
-    mappingAvg: parseFloat(r.mapping_avg.toFixed(5)),
-    weightage: parseFloat((r.po_weightage ?? r.mapping_avg / 3.0).toFixed(5)),
-    attainment: parseFloat(r.attainment_value.toFixed(5)),
-    target: parseFloat(r.target_value.toFixed(5)),
-    met: r.target_met,
-  }));
-}
-
-// Column definitions
-const internalCols = [
-  { key: "sno", label: "S.No", sortable: true },
-  { key: "roll", label: "Roll No", sortable: true },
-  { key: "name", label: "Name", sortable: true },
-  { key: "mid1", label: "MID-I Total", sortable: true },
-  { key: "mid2", label: "MID-II Total", sortable: true },
-  { key: "pctCal", label: "Percent Cal", sortable: true },
-  { key: "assign", label: "Assignment", sortable: true },
-  { key: "final", label: "Final Internal", sortable: true },
-];
-const externalCols = [
-  { key: "co", label: "CO", sortable: true },
-  { key: "maxMarks", label: "Max Marks", sortable: true },
-  { key: "avgMarks", label: "Avg Marks", sortable: true },
-  { key: "pct", label: "%", sortable: true },
-  { key: "attainment", label: "Attainment", sortable: true, colorCode: true },
-];
-const surveyCols = [
-  { key: "co", label: "CO", sortable: true },
-  { key: "sa", label: "5 (SA)", sortable: true },
-  { key: "a", label: "4 (A)", sortable: true },
-  { key: "n", label: "3 (N)", sortable: true },
-  { key: "d", label: "2 (D)", sortable: true },
-  { key: "sd", label: "1 (SD)", sortable: true },
-  { key: "total", label: "Total", sortable: true },
-  { key: "grade", label: "GRADE", sortable: true },
-  { key: "pct", label: "% age", sortable: true },
-];
-const attainmentCols = [
-  { key: "co", label: "CO", sortable: true },
-  { key: "ciePct", label: "CIE %", sortable: true },
-  { key: "cieLvl", label: "CIE Level", sortable: true },
-  { key: "seePct", label: "SEE %", sortable: true },
-  { key: "seeLvl", label: "SEE Level", sortable: true },
-  { key: "directPct", label: "Direct %", sortable: true },
-  { key: "directLvl", label: "Direct Level", sortable: true },
-  { key: "survey", label: "Survey Grade", sortable: true },
-  { key: "totalLvl", label: "Total Level", sortable: true },
-  { key: "target", label: "Target", sortable: true },
-  { key: "status", label: "Status", sortable: true, colorCode: true },
-];
-const poCols = [
-  { key: "po", label: "PO/PSO", sortable: true },
-  { key: "mappingAvg", label: "PO Avg", sortable: true },
-  { key: "weightage", label: "Weightage", sortable: true },
-  { key: "target", label: "Target", sortable: true },
-  { key: "attainment", label: "Attainment", sortable: true },
-  { key: "met", label: "Met?", sortable: true, colorCode: true },
-];
+/* ────────────────────────────────────────────────────────────────
+   Main Results Page
+   ──────────────────────────────────────────────────────────────── */
 
 const tabs = [
   { value: "internal", label: "Internal Evaluation", icon: BookOpen },
   { value: "external", label: "External Evaluation", icon: GraduationCap },
   { value: "survey", label: "Course End Survey", icon: ClipboardList },
-  { value: "total", label: "Total Attainment", icon: Calculator },
-  { value: "poPso", label: "PO/PSO Attainment", icon: Target },
+  { value: "total", label: "Total Attainment %", icon: Calculator },
 ];
 
 export default function ResultsPage() {
@@ -199,39 +344,13 @@ export default function ResultsPage() {
           setReportFilename(response.data.data.report_filename || null);
         }
       } catch {
-        // Use demo data
+        // Use demo mode
       } finally {
         setLoading(false);
       }
     };
     fetchData();
   }, [calculationData, setResults]);
-
-  // Build table data from real or demo sources
-  const internalRows = useMemo(() => {
-    if (!isDemo && calculationData) return buildInternalRows(calculationData) || demoInternalData;
-    return demoInternalData;
-  }, [isDemo, calculationData]);
-
-  const externalRows = useMemo(() => {
-    if (!isDemo && calculationData) return buildExternalRows(calculationData) || demoExternalData;
-    return demoExternalData;
-  }, [isDemo, calculationData]);
-
-  const surveyRows = useMemo(() => {
-    if (!isDemo && calculationData) return buildSurveyRows(calculationData) || demoSurveyData;
-    return demoSurveyData;
-  }, [isDemo, calculationData]);
-
-  const attainmentRows = useMemo(() => {
-    if (!isDemo && calculationData) return buildAttainmentRows(calculationData) || demoAttainmentData;
-    return demoAttainmentData;
-  }, [isDemo, calculationData]);
-
-  const poRows = useMemo(() => {
-    if (!isDemo && calculationData) return buildPORows(calculationData) || demoPOData;
-    return demoPOData;
-  }, [isDemo, calculationData]);
 
   const handleFullDownload = async () => {
     try {
@@ -246,15 +365,16 @@ export default function ResultsPage() {
       window.URL.revokeObjectURL(url);
       addToast("Full report downloaded!", "success");
     } catch {
-      addToast("Download unavailable -- run calculations first", "warning");
+      addToast("Download unavailable — run calculations first", "warning");
     }
   };
+
+  const data = calculationData;
 
   return (
     <div className="relative min-h-screen">
       <div className="absolute inset-0 gradient-mesh pointer-events-none opacity-30" />
-
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="relative max-w-[95rem] mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -263,15 +383,15 @@ export default function ResultsPage() {
         >
           <div>
             <h1 className="text-4xl font-bold" id="results-title">
-              Detailed Results
+              CO-PO Attainment Report
             </h1>
             <p className="text-muted-foreground mt-1">
-              View and download individual sections of the attainment report
+              Faculty-accurate results matching the workbook layout
             </p>
           </div>
           <Button variant="gradient" onClick={handleFullDownload} id="btn-full-download">
             <Download className="w-4 h-4" />
-            Download Full Report
+            Download Excel Report
           </Button>
         </motion.div>
 
@@ -284,14 +404,14 @@ export default function ResultsPage() {
           >
             <AlertCircle className="w-5 h-5 text-amber-400 flex-shrink-0" />
             <p className="text-sm text-amber-200">
-              <strong>Demo Mode</strong> -- Showing sample data. Upload a workbook to see real results.
+              <strong>Demo Mode</strong> — Upload a workbook and run calculations to see real results.
             </p>
           </motion.div>
         )}
 
         {loading ? (
           <TableSkeleton rows={8} cols={8} />
-        ) : (
+        ) : !isDemo && data ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -313,28 +433,62 @@ export default function ResultsPage() {
                     })}
                   </TabsList>
 
+                  {/* Internal Evaluation Tab */}
                   <TabsContent value="internal">
-                    <DataTable columns={internalCols} data={internalRows} title="Internal Evaluation Marks" id="table-internal" />
+                    <div className="space-y-6 mt-4">
+                      {data.internal_eval?.table5 && (
+                        <Table5Component table5={data.internal_eval.table5} evalType="internal" />
+                      )}
+                      {data.internal_eval?.table4 && (
+                        <Table4Component table4={data.internal_eval.table4} />
+                      )}
+                    </div>
                   </TabsContent>
 
+                  {/* External Evaluation Tab */}
                   <TabsContent value="external">
-                    <DataTable columns={externalCols} data={externalRows} title="External Evaluation Results" id="table-external" />
+                    <div className="space-y-6 mt-4">
+                      {data.external_eval?.table5 && (
+                        <Table5Component table5={data.external_eval.table5} evalType="external" />
+                      )}
+                      {data.external_eval?.table4 && (
+                        <Table4Component table4={data.external_eval.table4} />
+                      )}
+                    </div>
                   </TabsContent>
 
+                  {/* Survey Tab */}
                   <TabsContent value="survey">
-                    <DataTable columns={surveyCols} data={surveyRows} title="Course End Survey Results" id="table-survey" />
+                    <div className="mt-4">
+                      <SurveyTab data={data} />
+                    </div>
                   </TabsContent>
 
+                  {/* Total Attainment % Tab */}
                   <TabsContent value="total">
-                    <DataTable columns={attainmentCols} data={attainmentRows} title="Total Attainment Overview" id="table-total" />
-                  </TabsContent>
-
-                  <TabsContent value="poPso">
-                    <DataTable columns={poCols} data={poRows} title="PO/PSO Attainment" id="table-popso" />
+                    <div className="mt-4">
+                      {data.total_attainment ? (
+                        <TotalAttainmentTab data={data.total_attainment} />
+                      ) : (
+                        <p className="text-white/50 py-8 text-center">No total attainment data available.</p>
+                      )}
+                    </div>
                   </TabsContent>
                 </Tabs>
               </CardContent>
             </Card>
+          </motion.div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-center py-16"
+          >
+            <div className="mx-auto w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
+              <Calculator className="w-8 h-8 text-white/30" />
+            </div>
+            <h2 className="text-xl font-semibold text-white/70 mb-2">No Results Yet</h2>
+            <p className="text-white/40">Upload a workbook and run calculations to see the attainment report.</p>
           </motion.div>
         )}
       </div>

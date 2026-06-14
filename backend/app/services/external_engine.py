@@ -6,11 +6,10 @@ Processes CO-wise external marks and computes:
   - Benchmark evaluation per CO
   - SEE attainment levels
 
-SEE Attainment Levels (DIFFERENT from CIE thresholds):
+SEE Attainment Levels (faculty formula):
   >= 70% → 3
   >= 60% → 2
-  >= 50% → 1
-  else   → 0
+  else   → 1
 
 Typical external marks structure (per the workbook):
   Part A: 2-mark questions mapped to COs
@@ -84,13 +83,12 @@ def _compute_see_assessment(
 
 def _assign_see_levels(co_pcts: dict[str, float]) -> dict[str, int]:
     """
-    Assign SEE attainment levels based on assessment percentage:
+    Assign SEE attainment levels based on assessment percentage.
+
+    Faculty formula: IF(CO_Avg>=70, 3, IF(CO_Avg>=60, 2, 1))
       >= 70% → 3
       >= 60% → 2
-      >= 50% → 1
-      else   → 0
-
-    NOTE: These thresholds are DIFFERENT from CIE (80/70/60).
+      else   → 1
     """
     levels: dict[str, int] = {}
     for co_key, pct in co_pcts.items():
@@ -98,10 +96,8 @@ def _assign_see_levels(co_pcts: dict[str, float]) -> dict[str, int]:
             levels[co_key] = 3
         elif pct >= 60:
             levels[co_key] = 2
-        elif pct >= 50:
-            levels[co_key] = 1
         else:
-            levels[co_key] = 0
+            levels[co_key] = 1
     return levels
 
 
