@@ -13,12 +13,14 @@ import {
   Menu,
   X,
   Sparkles,
+  Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
   { href: "/", label: "Home", icon: Sparkles },
   { href: "/upload", label: "Upload", icon: Upload },
+  { href: "/wizard", label: "Wizard", icon: Wand2 },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/results", label: "Results", icon: FileText },
   { href: "/mapping", label: "Mapping", icon: Grid3X3 },

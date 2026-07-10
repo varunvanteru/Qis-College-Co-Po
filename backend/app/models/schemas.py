@@ -422,3 +422,155 @@ class MappingResponse(BaseModel):
 
     mapping: COPOMapping
     message: str = "Mapping saved successfully"
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Wizard (Phase 4) schemas
+# ──────────────────────────────────────────────────────────────────────
+
+class WizardSettings(BaseModel):
+    """Configuration for the step-by-step wizard."""
+
+    # Which COs have assignment marks (default: CO-1, CO-2, CO-4, CO-5)
+    assignment_cos: list[str] = Field(
+        default=["CO1", "CO2", "CO4", "CO5"],
+        description="List of CO IDs that have assignment marks",
+    )
+    # Course Target percentage (default: 70%)
+    course_target_pct: float = Field(
+        default=70.0,
+        description="Percentage for Course Target calculation (e.g. 70 means 70%)",
+    )
+    # Benchmark percentage (default: 50%)
+    benchmark_pct: float = Field(
+        default=50.0,
+        description="Benchmark percentage of max marks (e.g. 50 means 50%)",
+    )
+    # Number of COs (auto-detected or user-set)
+    num_cos: int = Field(default=6, description="Number of Course Outcomes")
+
+
+class WizardStudentRow(BaseModel):
+    """One student row with all raw + computed columns for the wizard."""
+
+    sno: int
+    roll_no: str
+    name: str = ""
+    is_absent: bool = False
+
+    # Raw marks per section (editable by faculty)
+    mid1_subjective: dict[str, float] = Field(default_factory=dict)
+    mid1_objective: dict[str, float] = Field(default_factory=dict)
+    mid2_subjective: dict[str, float] = Field(default_factory=dict)
+    mid2_objective: dict[str, float] = Field(default_factory=dict)
+    assignment: dict[str, float] = Field(default_factory=dict)
+
+    # Auto-calculated columns
+    total_subj_1: float = 0.0
+    total_obj_1: float = 0.0
+    total_mid1: float = 0.0
+    total_subj_2: float = 0.0
+    total_obj_2: float = 0.0
+    total_mid2: float = 0.0
+    total_assignment: float = 0.0
+
+    # 80/20 formula
+    pct_80_mid1: float = 0.0
+    pct_20_mid1: float = 0.0
+    pct_80_mid2: float = 0.0
+    pct_20_mid2: float = 0.0
+    pct_cal: float = 0.0
+    best_mid: str = ""
+    total_marks: float = 0.0
+
+
+class WizardAssessmentRow(BaseModel):
+    """One column in the assessment table (rows 112-117)."""
+
+    question_label: str
+    question_type: str = ""  # "subjective", "objective", "assignment"
+    co_id: str = ""
+    max_marks: float = 0.0
+    students_attempted: int = 0
+    benchmark: float = 0.0
+    students_scored: int = 0
+    assessment_pct: float = 0.0
+    attainment: int = 0
+
+
+class WizardStepData(BaseModel):
+    """Data for a single wizard step."""
+
+    step_number: int
+    step_title: str
+    step_description: str = ""
+    is_complete: bool = False
+    is_editable: bool = True  # Steps like 80/20 are read-only
+
+
+class WizardParseResponse(BaseModel):
+    """Response from /api/wizard/parse — all parsed data organized by steps."""
+
+    filename: str
+    co_labels: list[str] = Field(default_factory=list)
+    num_students: int = 0
+    num_cos: int = 6
+    settings: WizardSettings = Field(default_factory=WizardSettings)
+
+    # All student data with computed columns
+    students: list[WizardStudentRow] = Field(default_factory=list)
+
+    # Assessment table data (rows 112-117)
+    assessment_columns: list[WizardAssessmentRow] = Field(default_factory=list)
+
+    # Max marks per question column
+    max_marks: dict[str, float] = Field(default_factory=dict)
+
+    # Question-to-CO mapping info
+    question_columns: list[dict[str, Any]] = Field(default_factory=list)
+
+    # CO-Question mapping table (rows 119-130) — the "1" markers
+    co_question_mapping: dict[str, dict[str, int]] = Field(default_factory=dict)
+    co_question_averages: dict[str, float] = Field(default_factory=dict)
+
+    # CO-PO mapping table (Table 4)
+    table4: Optional[Table4Result] = None
+
+    # Table 5 computed results
+    table5_results: list[dict[str, Any]] = Field(default_factory=list)
+
+    # Step definitions
+    steps: list[WizardStepData] = Field(default_factory=list)
+
+    # Course metadata
+    course_metadata: dict[str, str] = Field(default_factory=dict)
+
+    message: str = "Parsed successfully"
+
+
+class WizardRecalcRequest(BaseModel):
+    """Request to recalculate wizard data after edits."""
+
+    filename: str
+    step_number: int = 0
+    settings: WizardSettings = Field(default_factory=WizardSettings)
+
+    # Edited student data (only changed students need to be sent)
+    edited_students: list[WizardStudentRow] = Field(default_factory=list)
+
+    # Edited CO-Question mapping
+    edited_co_question_mapping: Optional[dict[str, dict[str, int]]] = None
+
+    # Edited Table 4 mapping
+    edited_table4_mapping: Optional[dict[str, dict[str, float]]] = None
+
+
+class WizardRecalcResponse(BaseModel):
+    """Response from recalculation with updated downstream values."""
+
+    students: list[WizardStudentRow] = Field(default_factory=list)
+    assessment_columns: list[WizardAssessmentRow] = Field(default_factory=list)
+    co_question_averages: dict[str, float] = Field(default_factory=dict)
+    table4: Optional[Table4Result] = None
+    table5_results: list[dict[str, Any]] = Field(default_factory=list)
+    message: str = "Recalculated successfully"

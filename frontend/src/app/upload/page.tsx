@@ -379,16 +379,27 @@ export default function UploadPage() {
                   <RotateCcw className="w-4 h-4" />
                   Reset
                 </Button>
-                <Button
-                  variant="gradient"
-                  size="lg"
-                  onClick={handleProcess}
-                  loading={isProcessing}
-                  id="btn-process"
-                >
-                  Process & Calculate
-                  <ArrowRight className="w-5 h-5" />
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => router.push("/wizard")}
+                    id="btn-wizard"
+                  >
+                    Step-by-Step Wizard
+                    <ArrowRight className="w-5 h-5" />
+                  </Button>
+                  <Button
+                    variant="gradient"
+                    size="lg"
+                    onClick={handleProcess}
+                    loading={isProcessing}
+                    id="btn-process"
+                  >
+                    Process &amp; Calculate
+                    <ArrowRight className="w-5 h-5" />
+                  </Button>
+                </div>
               </div>
             </motion.div>
           )}

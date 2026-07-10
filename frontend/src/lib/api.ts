@@ -86,4 +86,51 @@ export const getMapping = async () => {
   return api.get("/api/mapping");
 };
 
+// ─── Wizard (Phase 4) API Functions ──────────────────────────
+
+/** Parse uploaded file for wizard step-by-step processing */
+export const wizardParse = async (data: {
+  filename: string;
+  settings?: {
+    assignment_cos?: string[];
+    course_target_pct?: number;
+    benchmark_pct?: number;
+    num_cos?: number;
+  };
+}) => {
+  return api.post("/api/wizard/parse", data, { timeout: 60000 });
+};
+
+/** Recalculate wizard data after faculty edits */
+export const wizardRecalculate = async (data: {
+  filename: string;
+  step_number: number;
+  settings: {
+    assignment_cos: string[];
+    course_target_pct: number;
+    benchmark_pct: number;
+    num_cos: number;
+  };
+  edited_students: unknown[];
+  edited_co_question_mapping?: Record<string, Record<string, number>>;
+  edited_table4_mapping?: Record<string, Record<string, number>>;
+}) => {
+  return api.post("/api/wizard/recalculate", data, { timeout: 60000 });
+};
+
+/** Get default wizard settings */
+export const getWizardSettings = async () => {
+  return api.get("/api/wizard/settings");
+};
+
+/** Save wizard settings */
+export const saveWizardSettings = async (settings: {
+  assignment_cos: string[];
+  course_target_pct: number;
+  benchmark_pct: number;
+  num_cos: number;
+}) => {
+  return api.post("/api/wizard/settings", settings);
+};
+
 export default api;
