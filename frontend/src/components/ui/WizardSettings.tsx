@@ -40,7 +40,7 @@ export function WizardSettings({
 
   return (
     <div
-      className="rounded-xl border border-border/50 bg-card/80 backdrop-blur-sm p-5"
+      className="rounded-xl border border-border/50 bg-card p-5"
       id={id}
     >
       <div className="flex items-center justify-between mb-4">

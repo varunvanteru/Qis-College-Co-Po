@@ -58,11 +58,26 @@ export const calculateAttainment = async (data: {
   co_po_mapping?: Record<string, unknown>;
   cie_threshold?: number;
   see_threshold?: number;
+  target_pct?: number;
+  benchmark_pct?: number;
   course_name?: string;
   academic_year?: string;
   faculty_name?: string;
 }) => {
   return api.post("/api/calculate", data, { timeout: 60000 });
+};
+
+/** Recalculate a FORMAT workbook with manual PART-B drop overrides */
+export const formatCalculate = async (data: {
+  filename: string;
+  target_pct?: number;
+  benchmark_pct?: number;
+  drop_overrides?: Record<string, number[]>;
+  course_name?: string;
+  academic_year?: string;
+  faculty_name?: string;
+}) => {
+  return api.post("/api/format/calculate", data, { timeout: 60000 });
 };
 
 /** Get the latest calculation results */

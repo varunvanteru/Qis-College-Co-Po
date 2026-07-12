@@ -95,17 +95,9 @@ export default function LandingPage() {
       <div className="absolute inset-0 gradient-mesh pointer-events-none" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Floating orbs */}
-      <motion.div
-        animate={{ y: [-20, 20, -20], x: [-10, 10, -10] }}
-        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute top-32 left-20 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"
-      />
-      <motion.div
-        animate={{ y: [20, -20, 20], x: [10, -10, 10] }}
-        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute top-64 right-20 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none"
-      />
+      {/* Decorative orbs — static (infinite animations caused page-wide lag) */}
+      <div className="absolute top-32 left-20 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-64 right-20 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Hero Section */}
       <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-32" id="hero">

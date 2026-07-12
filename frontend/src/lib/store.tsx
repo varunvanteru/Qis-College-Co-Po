@@ -162,6 +162,105 @@ export interface CalculationData {
   total_attainment?: TotalAttainmentResult;
   report_filename?: string;
   message?: string;
+  // FORMAT raw-upload flow: complete sheet-accurate computed data
+  sheets?: FormatSheets;
+  is_format?: boolean;
+  source_filename?: string;
+}
+
+/* ── FORMAT sheet data (raw upload flow) ── */
+
+export interface FormatAssessmentCell {
+  section?: string;
+  co: string;
+  label: string;
+  max: number;
+  benchmark: number;
+  attempted: number;
+  scored: number;
+  pct: number;
+  attainment: number;
+}
+
+export interface FormatInternalStudent {
+  sno: number;
+  roll_no: string;
+  name: string;
+  is_absent: boolean;
+  ab_cells?: string[];
+  marks: Record<string, number | null>;
+  total_subj_1: number; total_obj_1: number; total_mid1: number;
+  total_subj_2: number; total_obj_2: number; total_mid2: number;
+  total_assignment: number;
+  pct_80_mid1: number; pct_20_mid1: number;
+  pct_80_mid2: number; pct_20_mid2: number;
+  pct_cal: number;
+  total_marks: number;
+}
+
+export interface FormatExternalStudent {
+  sno: number;
+  roll_no: string;
+  name: string;
+  is_absent: boolean;
+  ab_cells?: string[];
+  part_a: Record<string, number | null>;
+  part_b: Record<string, number | null>;
+  dropped: number[];
+  drop_overridden?: boolean;
+  final_cos: Record<string, number | null>;
+}
+
+export interface FormatSheets {
+  co_labels: string[];
+  num_students: number;
+  benchmark_pct: number;
+  target_pct: number;
+  internal: {
+    max_marks: Record<string, number>;
+    students: FormatInternalStudent[];
+    assessment: Record<string, FormatAssessmentCell>;
+    // VERBATIM copy of the faculty-uploaded mapping table (own headers/columns)
+    co_question_display: {
+      header_rows: Array<Array<{ label: string; span: number; row_span: number; col: number }>>;
+      num_cols: number;
+      rows: Array<{ co_label: string; cells: (number | null)[] }>;
+    } | null;
+    co_question_averages: (number | null)[];
+    table5: Array<{
+      co_id: string; co_label: string; cells: Record<string, number>;
+      sub_avg: number | null; obj_avg: number | null; asg_avg: number | null;
+      co_avg: number; co_level: number; attainment: string;
+    }>;
+    co_po: {
+      po_ids: string[];
+      rows: Array<{ co_label: string; values: Record<string, number | null>; co_average: number | null }>;
+      avg_row: Record<string, number>;
+      weightage_row: Record<string, number>;
+      course_avg: number;
+      target_pct: number;
+      course_target: number;
+    };
+  };
+  external: {
+    final_max: Record<string, number>;
+    students: FormatExternalStudent[];
+    assessment: Record<string, FormatAssessmentCell>;
+    mapping_display: Array<{ co_label: string; cells: (number | null)[] }>;
+    mapping_averages: (number | null)[];
+    drop_overrides?: Record<string, number[]>;
+    final_table: Array<{
+      co_id: string; co_label: string; cells: Record<string, number>;
+      co_avg: number; co_level: number; attainment: string;
+    }>;
+  };
+  survey: {
+    rows: Array<{
+      co_label: string; description: string; num_students: number;
+      levels: Record<string, number>; level: number | null; pct: number | null;
+    }>;
+  };
+  total: Record<string, unknown>;
 }
 
 interface StoreContextType {

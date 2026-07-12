@@ -1,7 +1,10 @@
-from sqlalchemy import Column, Integer, String, Boolean, Numeric, ForeignKey, JSON, DateTime, UniqueConstraint, func
+from sqlalchemy import Column, Integer, String, Text, Boolean, Numeric, ForeignKey, JSON, DateTime, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB
 from app.db.database import Base
+
+# Portable JSON type: JSONB on PostgreSQL, native JSON on MySQL
+PortableJSON = JSON().with_variant(JSONB(), "postgresql")
 
 class Course(Base):
     __tablename__ = "courses"
@@ -33,7 +36,7 @@ class CourseOutcome(Base):
     course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"))
     co_number = Column(Integer, nullable=False)
     co_label = Column(String(20), nullable=False)
-    description = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
 
     __table_args__ = (UniqueConstraint('course_id', 'co_number', name='_course_co_uc'),)
 
@@ -125,7 +128,7 @@ class ComputationResult(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"))
-    result_json = Column(JSONB, nullable=False)
+    result_json = Column(PortableJSON, nullable=False)
     report_path = Column(String(500))
     computed_at = Column(DateTime(timezone=True), server_default=func.now())
 

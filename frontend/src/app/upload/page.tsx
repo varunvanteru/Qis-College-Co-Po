@@ -52,6 +52,8 @@ export default function UploadPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [detectedSheets, setDetectedSheets] = useState<string[]>([]);
   const [mapping, setMapping] = useState<number[][]>(defaultMapping);
+  const [targetPct, setTargetPct] = useState<string>("70");
+  const [benchmarkPct, setBenchmarkPct] = useState<string>("50");
 
   const handleFileSelect = useCallback(
     async (file: File) => {
@@ -129,9 +131,13 @@ export default function UploadPage() {
     setIsProcessing(true);
     setCurrentStep(2);
 
+    const pct = parseFloat(targetPct);
+    const bpct = parseFloat(benchmarkPct);
     try {
       const response = await calculateAttainment({
         filename: uploadedServerFilename,
+        target_pct: Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : 70,
+        benchmark_pct: Number.isFinite(bpct) && bpct > 0 && bpct <= 100 ? bpct : 50,
       });
       // Store the full calculation results in global state
       if (response.data) {
@@ -369,6 +375,64 @@ export default function UploadPage() {
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Calculation Settings */}
+              <Card glass id="calc-settings-card">
+                <CardHeader>
+                  <CardTitle>Calculation Settings</CardTitle>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    The Course Target Value is calculated as this percentage of the course
+                    Average (e.g. 70% of 2.55 = 1.79)
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4 flex-wrap">
+                      <label htmlFor="target-pct-input" className="text-sm font-medium min-w-[280px]">
+                        Course Target Value (% of course Avg.)
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="target-pct-input"
+                          type="number"
+                          min={1}
+                          max={100}
+                          step={1}
+                          value={targetPct}
+                          onChange={(e) => setTargetPct(e.target.value)}
+                          className="w-24 px-3 py-2 rounded-lg bg-muted/40 border border-border text-foreground text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                        <span className="text-sm text-muted-foreground">%</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        Default: 70% — used for the Course Target Value, CO Targets and PO Targets
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-4 flex-wrap">
+                      <label htmlFor="benchmark-pct-input" className="text-sm font-medium min-w-[280px]">
+                        Benchmark (% of max marks)
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="benchmark-pct-input"
+                          type="number"
+                          min={1}
+                          max={100}
+                          step={1}
+                          value={benchmarkPct}
+                          onChange={(e) => setBenchmarkPct(e.target.value)}
+                          className="w-24 px-3 py-2 rounded-lg bg-muted/40 border border-border text-foreground text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                        <span className="text-sm text-muted-foreground">%</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        Default: 50% — benchmark marks per question (e.g. 2.5 of 5) for
+                        &quot;No. of students scored &gt;= benchmark&quot;
+                      </span>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

@@ -16,7 +16,7 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground",
         gradient:
-          "gradient-primary text-white shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:shadow-indigo-500/40 hover:scale-[1.02] animated-gradient bg-200%",
+          "gradient-primary text-white shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:shadow-indigo-500/40 hover:scale-[1.02]",
         destructive:
           "bg-destructive text-destructive-foreground shadow-lg shadow-destructive/25 hover:shadow-xl hover:brightness-110",
         secondary:

@@ -379,6 +379,8 @@ class CalculationRequest(BaseModel):
     co_po_mapping: Optional[COPOMapping] = None
     cie_threshold: float = Field(60.0, description="CIE benchmark threshold percentage")
     see_threshold: float = Field(50.0, description="SEE benchmark threshold percentage")
+    target_pct: float = Field(70.0, description="Course Target percentage (of course Avg)")
+    benchmark_pct: float = Field(50.0, description="Benchmark percentage of max marks")
     course_name: str = ""
     academic_year: str = ""
     faculty_name: str = ""

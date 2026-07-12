@@ -188,6 +188,24 @@ async def calculate_attainment_api(request: CalculationRequest, db: Session = De
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found. Please upload again.")
 
+    # RAW FORMAT workbook → new engine (system computes every value)
+    from app.services.format_engine import is_format_workbook
+    if is_format_workbook(str(file_path)):
+        from fastapi.responses import JSONResponse
+        from app.routers.format_router import process_format_file
+        meta = {
+            "course_name": request.course_name or "",
+            "academic_year": request.academic_year or "",
+            "faculty_name": request.faculty_name or "",
+        }
+        payload = process_format_file(
+            request.filename,
+            benchmark_pct=request.benchmark_pct,
+            target_pct=request.target_pct,
+            course_meta=meta,
+        )
+        return JSONResponse(content=payload)
+
     try:
         # 1. Parse Excel
         parsed = parse_workbook(str(file_path))

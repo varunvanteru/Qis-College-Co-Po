@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import upload, calculate, download, mapping, results, wizard
+from app.routers import upload, calculate, download, mapping, results, wizard, format_router
 
 app = FastAPI(title="CO-PO Attainment System")
 
@@ -20,6 +20,7 @@ app.include_router(download.router)
 app.include_router(mapping.router)
 app.include_router(results.router)
 app.include_router(wizard.router)
+app.include_router(format_router.router)
 
 @app.get("/")
 async def root():

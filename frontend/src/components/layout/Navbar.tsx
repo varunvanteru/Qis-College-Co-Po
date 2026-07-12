@@ -31,7 +31,7 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/80 backdrop-blur-xl" id="navbar">
+    <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background" id="navbar">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
@@ -99,7 +99,7 @@ export function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="md:hidden border-t border-border/50 bg-background/95 backdrop-blur-xl"
+            className="md:hidden border-t border-border/50 bg-background"
             id="nav-mobile-menu"
           >
             <nav className="flex flex-col p-4 gap-1">
@@ -133,7 +133,7 @@ export function Navbar() {
 
 export function Footer() {
   return (
-    <footer className="border-t border-border/50 bg-background/50 backdrop-blur-sm" id="footer">
+    <footer className="border-t border-border/50 bg-background" id="footer">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
